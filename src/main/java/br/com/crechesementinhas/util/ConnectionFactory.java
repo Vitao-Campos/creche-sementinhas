@@ -30,9 +30,11 @@ public final class ConnectionFactory {
     // cada consulta posterior às propriedades em O(1).
     private static final Properties CONFIG = carregarConfiguracao();
 
+    /** Classe só com métodos estáticos: não é instanciada. */
     private ConnectionFactory() {
     }
 
+    /** Lê as configurações de conexão do arquivo db.properties. */
     private static Properties carregarConfiguracao() {
         Properties propriedades = new Properties();
 
@@ -49,6 +51,7 @@ public final class ConnectionFactory {
         }
 
         // 2) Arquivo interno, em src/main/resources (desenvolvimento).
+        // try-with-resources: fecha o arquivo automaticamente, mesmo se der erro.
         try (InputStream entrada = ConnectionFactory.class.getResourceAsStream(ARQUIVO_INTERNO)) {
             if (entrada == null) {
                 throw new IllegalStateException(
