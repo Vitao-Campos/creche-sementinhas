@@ -9,7 +9,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -51,7 +50,7 @@ public class DocumentoService {
     }
     
     /**
-     * Valida o arquivo, copia para a pasta da matrícula e grava no banco.
+     * Valida o arquivo e grava no banco, junto com os dados do documento.
      */
     public void anexar(int idMatricula, String tipo, File arquivo) throws IOException, SQLException {
                 ControleAcesso.exigir(Permissao.CADASTRAR_MATRICULA); // RNF-03
@@ -78,37 +77,25 @@ public class DocumentoService {
                     "O arquivo tem %.1f MB. O limite é 5 MB.", tamanho / (1024.0 * 1024.0)));
         }
 
-        // Pasta da matrícula, ex.: .../documentos/matricula_7/
-        String subpasta = "matricula_" + idMatricula;
-        Path pastaMatricula = PastaDocumentos.raiz().resolve(subpasta);
-        Files.createDirectories(pastaMatricula);
-
         // Nome único: data/hora + nome original "limpo" (sem acentos/espaços estranhos)
         String nomeLimpo = arquivo.getName().replaceAll("[^a-zA-Z0-9._-]", "_");
         String nomeFinal = LocalDateTime.now().format(CARIMBO) + "_" + nomeLimpo;
-        Path destino = pastaMatricula.resolve(nomeFinal);
-
-        Files.copy(arquivo.toPath(), destino, StandardCopyOption.REPLACE_EXISTING);
 
         Documento d = new Documento();
         d.setIdMatricula(idMatricula);
         d.setNome(cortar(arquivo.getName(), 100));   // coluna nome é VARCHAR(100)
         d.setTipo(cortar(tipo, 40));                  // coluna tipo é VARCHAR(40)
-        d.setArquivo(subpasta + "/" + nomeFinal);     // caminho RELATIVO à pasta de documentos
+        d.setArquivo(cortar(nomeFinal, 255));         // coluna arquivo é VARCHAR(255)
+        d.setConteudo(Files.readAllBytes(arquivo.toPath())); // os bytes vão para o banco
         d.setData(LocalDate.now());
         d.setStatus("ENTREGUE");
 
-        try {
-            // RNF-02: documento e auditoria na MESMA transação
-            Transacao.executar(conexao -> {
-                int idDocumento = dao.inserir(conexao, d);
-                auditoria.registrarInsercao(conexao, "documento", idDocumento);
-                return null;
-            });
-        } catch (SQLException | RuntimeException e) {
-            Files.deleteIfExists(destino); // se o banco falhou, não deixa arquivo "órfão"
-            throw e;
-        }
+        // RNF-02: documento e auditoria na MESMA transação
+        Transacao.executar(conexao -> {
+            int idDocumento = dao.inserir(conexao, d);
+            auditoria.registrarInsercao(conexao, "documento", idDocumento);
+            return null;
+        });
     }
 
     /** Devolve a extensão do arquivo em minúsculas, sem o ponto. */
@@ -137,12 +124,26 @@ public class DocumentoService {
         });
     }
 
-    /** Caminho completo do arquivo no disco (para abrir). */
-    public File arquivoDe(Documento d) {
-        File f = PastaDocumentos.raiz().resolve(d.getArquivo()).toFile();
-        if (!f.exists()) {
-            throw new IllegalArgumentException("Arquivo não encontrado na pasta de documentos: " + f);
+    /**
+     * Devolve um arquivo no disco para abrir. Os bytes vêm do banco e são gravados numa
+     * cópia temporária (apagada ao fechar o sistema). Documentos antigos, que só têm o
+     * caminho, ainda são procurados na pasta de documentos.
+     */
+    public File arquivoDe(Documento d) throws SQLException, IOException {
+        byte[] bytes = dao.buscarConteudo(d.getIdDocumento());
+        if (bytes != null) {
+            String nomeLimpo = d.getNome().replaceAll("[^a-zA-Z0-9._-]", "_");
+            Path temporario = Files.createTempFile("sementinhas_", "_" + nomeLimpo);
+            Files.write(temporario, bytes);
+            File f = temporario.toFile();
+            f.deleteOnExit();
+            return f;
         }
-        return f;
+
+        File antigo = PastaDocumentos.raiz().resolve(d.getArquivo()).toFile();
+        if (!antigo.exists()) {
+            throw new IllegalArgumentException("Este documento não tem arquivo guardado no banco.");
+        }
+        return antigo;
     }
 }
