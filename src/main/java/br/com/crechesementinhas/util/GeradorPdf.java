@@ -29,7 +29,7 @@ public final class GeradorPdf {
     }
 
     /** Gera o PDF do texto no arquivo de destino (primeiro parágrafo como título). */
-    public static void gerar(String texto, File destino) throws IOException {
+       public static void gerar(String texto, File destino) throws IOException {
         // Folha A4 com margens de 2 cm (56 pontos) de cada lado.
         Document pdf = new Document(PageSize.A4, 56, 56, 56, 56);
 
@@ -76,12 +76,18 @@ public final class GeradorPdf {
                 }
                 pdf.add(p);
             }
+
+            // IMPORTANTE: fechar o PDF AQUI DENTRO, enquanto o arquivo ainda está aberto.
+            // É no close() que o OpenPDF grava o conteúdo no disco.
+            pdf.close();
+
         } catch (DocumentException e) {
             throw new IOException("Erro ao montar o PDF: " + e.getMessage(), e);
-        } finally {
-            if (pdf.isOpen()) {
-                pdf.close();
-            }
+        }
+
+        // Garantia extra: nunca entregar um contrato vazio.
+        if (destino.length() == 0) {
+            throw new IOException("O PDF foi gerado vazio. Tente novamente.");
         }
     }
 }
