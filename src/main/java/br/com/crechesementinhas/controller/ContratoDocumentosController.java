@@ -518,6 +518,8 @@ public class ContratoDocumentosController {
             abrirNoComputador(documentoService.arquivoDe(d));
         } catch (IllegalArgumentException | SecurityException e) {
             aviso(e.getMessage());
+        } catch (IOException | SQLException e) {
+            erro("Erro ao abrir o documento", e);
         }
     }
 

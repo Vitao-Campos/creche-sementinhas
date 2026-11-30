@@ -12,7 +12,8 @@ import java.util.List;
 
 /**
  * Acesso ao banco para DOCUMENTOS anexados (RF-06).
- * O arquivo em si fica numa pasta; no banco guardamos só o caminho.
+ * O arquivo em si (os bytes) fica na coluna "conteudo" do banco, para aparecer em
+ * qualquer computador ligado a ele. Documentos antigos podem ter só o caminho em "arquivo".
  */
 public class DocumentoDAO {
 
@@ -22,8 +23,8 @@ public class DocumentoDAO {
      */
     public int inserir(Connection conexao, Documento d) throws SQLException {
         String sql = """
-                INSERT INTO documento (id_matricula, nome, tipo, arquivo, data, status)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO documento (id_matricula, nome, tipo, arquivo, data, status, conteudo)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 RETURNING id_documento
                 """;
         try (PreparedStatement ps = conexao.prepareStatement(sql)) {
@@ -33,6 +34,7 @@ public class DocumentoDAO {
             ps.setString(4, d.getArquivo());
             ps.setDate(5, Date.valueOf(d.getData()));
             ps.setString(6, d.getStatus());
+            ps.setBytes(7, d.getConteudo());
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return rs.getInt("id_documento");
@@ -43,7 +45,8 @@ public class DocumentoDAO {
     /** Lista os documentos anexados à matrícula. */
     public List<Documento> listarPorMatricula(int idMatricula) throws SQLException {
         String sql = """
-                SELECT * FROM documento
+                SELECT id_documento, id_matricula, nome, tipo, arquivo, data, status
+                FROM documento
                 WHERE id_matricula = ?
                 ORDER BY data DESC, id_documento DESC
                 """;
@@ -78,6 +81,21 @@ public class DocumentoDAO {
             ps.setString(1, novoStatus);
             ps.setInt(2, idDocumento);
             ps.executeUpdate();
+        }
+    }
+
+    /**
+     * Busca os bytes do arquivo de um documento.
+     * Devolve null se o documento não existe ou é antigo (sem conteúdo no banco).
+     */
+    public byte[] buscarConteudo(int idDocumento) throws SQLException {
+        String sql = "SELECT conteudo FROM documento WHERE id_documento = ?";
+        try (Connection con = ConnectionFactory.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, idDocumento);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getBytes("conteudo") : null;
+            }
         }
     }
 }

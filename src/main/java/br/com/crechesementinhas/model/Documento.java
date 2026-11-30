@@ -12,9 +12,10 @@ public class Documento {
     private int idMatricula;
     private String nome;      // nome original do arquivo (ex.: certidao.pdf)
     private String tipo;      // ex.: "Certidão de nascimento"
-    private String arquivo;   // caminho do arquivo DENTRO da pasta de documentos
+    private String arquivo;   // nome gravado do arquivo (documentos antigos: caminho dentro da pasta de documentos)
     private LocalDate data;   // data em que foi anexado
     private String status;    // PENDENTE, ENTREGUE ou VALIDADO
+    private byte[] conteudo;  // bytes do arquivo; só preenchido ao anexar (a listagem não carrega isso)
 
     /** Devolve o identificador do documento. */
     public int getIdDocumento() { return idDocumento; }
@@ -36,9 +37,9 @@ public class Documento {
     /** Define o tipo. */
     public void setTipo(String tipo) { this.tipo = tipo; }
 
-    /** Devolve o caminho do arquivo. */
+    /** Devolve o nome com que o arquivo foi gravado. */
     public String getArquivo() { return arquivo; }
-    /** Define o caminho do arquivo. */
+    /** Define o nome com que o arquivo foi gravado. */
     public void setArquivo(String arquivo) { this.arquivo = arquivo; }
 
     /** Devolve a data. */
@@ -50,4 +51,9 @@ public class Documento {
     public String getStatus() { return status; }
     /** Define a situação. */
     public void setStatus(String status) { this.status = status; }
+
+    /** Devolve os bytes do arquivo (só preenchido ao anexar). */
+    public byte[] getConteudo() { return conteudo; }
+    /** Define os bytes do arquivo. */
+    public void setConteudo(byte[] conteudo) { this.conteudo = conteudo; }
 }
