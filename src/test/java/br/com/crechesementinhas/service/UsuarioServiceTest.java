@@ -80,6 +80,6 @@ class UsuarioServiceTest {
 
     @Test
     void senhaProvisoriaDoAdminDeveSerAceita() {
-        assertDoesNotThrow(() -> UsuarioService.validarSenha("Sementinhas@2026"));
+        assertDoesNotThrow(() -> UsuarioService.validarSenha("Exemplo@2026Teste"));
     }
 }
