@@ -1,5 +1,5 @@
 -- V2: cria o usuário administrador inicial.
--- Senha provisória: Sementinhas@2026 (guardada como hash BCrypt).
+-- Senha provisória combinada com o grupo (guardada apenas como hash BCrypt).
 -- TROCAR a senha antes de usar com dados reais.
 
 INSERT INTO usuario (nome, login, senha_hash, cargo, setor, ativo, data_criacao)
